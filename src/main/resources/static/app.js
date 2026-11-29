@@ -157,7 +157,7 @@ function renderInvestigate(prefillTarget = '', prefillType = '') {
     }
 
     // ---- Instagram session control (only when Instagram tools apply) ----
-    let igStatus = null; // {configured, source}, fetched once, cached in this view
+    let igStatus = null; // {configured, source, browserImport}, fetched once, cached in this view
 
     function needsIgSession(type) {
         return tools.some(t => (t.id === 'instagram' || t.id === 'toutatis') && t.ready && t.accepts.includes(type));
@@ -210,7 +210,8 @@ function renderInvestigate(prefillTarget = '', prefillType = '') {
             el('span', {class: 'muted'}, 'Instagram session: '),
             el('span', {class: igStatus.configured ? 'ok' : 'muted'},
                 igStatus.configured ? `set (${igStatus.source})` : 'not set'),
-            loadBtn,
+            // on a server there is no browser to read from; the session comes from its config instead
+            ...(igStatus.browserImport === false ? [] : [loadBtn]),
             // replaceChildren() would render a null argument as the text "null"
             ...(message ? [el('span', {class: 'ig-msg muted'}, message)] : []));
     }
@@ -497,6 +498,7 @@ function route() {
 }
 
 (async function init() {
+    document.getElementById('host').textContent = location.host;
     try {
         tools = await (await fetch('/api/tools')).json();
     } catch (e) {

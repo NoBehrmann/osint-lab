@@ -1,0 +1,6 @@
+# HTTPS in front of OSINT Lab (docker compose --profile https up -d).
+# Caddy requests and renews the certificate for OSINTLAB_DOMAIN by itself.
+{$OSINTLAB_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy osint-lab:8080
+}

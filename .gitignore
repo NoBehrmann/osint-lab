@@ -3,6 +3,8 @@ target/
 
 # Local secrets. Copy secrets.properties.example to secrets.properties (never commit the real one)
 secrets.properties
+# Docker Compose settings and passwords. Copy .env.example to .env
+.env
 
 # Runtime scratch (Tomcat basedir etc. if created inside the project)
 .tmp/

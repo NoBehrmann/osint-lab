@@ -8,6 +8,7 @@ import com.osintlab.tools.ToolExecutor;
 import com.osintlab.tools.ToolInfo;
 import com.osintlab.tools.ToolRegistry;
 import com.osintlab.tools.accounts.InstagramSession;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,14 +36,23 @@ public class ApiController {
     private final PythonTools python;
     private final InstagramSession instagram;
     private final UploadStore uploads;
+    private final boolean browserImport;
 
     public ApiController(ToolRegistry registry, ToolExecutor executor, PythonTools python, InstagramSession instagram,
-                         UploadStore uploads) {
+                         UploadStore uploads,
+                         @Value("${osintlab.instagram.browser-import:true}") boolean browserImport) {
         this.registry = registry;
         this.executor = executor;
         this.python = python;
         this.instagram = instagram;
         this.uploads = uploads;
+        this.browserImport = browserImport;
+    }
+
+    /** For container health checks. Reachable without login (see AccessFilter). */
+    @GetMapping("/health")
+    public Map<String, String> health() {
+        return Map.of("status", "ok");
     }
 
     @GetMapping("/tools")
@@ -100,6 +110,7 @@ public class ApiController {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("configured", instagram.isConfigured());
         out.put("source", instagram.source());
+        out.put("browserImport", browserImport);
         return out;
     }
 
@@ -110,6 +121,9 @@ public class ApiController {
      */
     @PostMapping("/instagram/load-session")
     public Map<String, Object> loadInstagramSession() throws Exception {
+        if (!browserImport) {
+            return Map.of("loaded", false, "message", "Not available on this server, set osintlab.instagram.sessionid instead");
+        }
         JsonNode result;
         try {
             result = python.runScript("ig_cookie.py", List.of(), Map.of(), Duration.ofSeconds(30));

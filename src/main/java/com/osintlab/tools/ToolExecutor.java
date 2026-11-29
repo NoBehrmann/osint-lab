@@ -4,7 +4,6 @@ import com.osintlab.support.UploadStore;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
@@ -45,7 +44,8 @@ public class ToolExecutor {
     /** @param fresh skip the cache lookup (the new result is still cached) */
     public Result run(String toolId, String target, boolean fresh) throws Exception {
         OsintTool tool = registry.get(toolId);
-        String key = toolId + "|" + target.trim().toLowerCase(Locale.ROOT);
+        // not lowercased: URL paths are case-sensitive, so /Page and /page are different targets
+        String key = toolId + "|" + target.trim();
 
         CacheEntry hit = fresh ? null : cache.get(key);
         if (hit != null && hit.expires().isAfter(Instant.now())) {

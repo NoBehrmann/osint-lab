@@ -1,0 +1,4 @@
+# Tools that are not on PyPI, installed from a GitHub release tag (needs git).
+# Kept out of python-tools.txt because Dependabot can't read git requirements and would then skip
+# that whole file. Update the tag here by hand.
+theHarvester @ git+https://github.com/laramies/theHarvester.git@4.9.2

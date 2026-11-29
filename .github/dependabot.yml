@@ -1,0 +1,32 @@
+# Weekly pull requests for new versions. Each one runs the tests and the Docker smoke test
+# (.github/workflows/docker.yml) before you decide to merge it.
+version: 2
+updates:
+  # python-tools.txt (python-tools-git.txt and the torch version in the Dockerfile are updated by hand)
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Spring Boot and Java libraries. Major versions (e.g. Spring Boot 4) need real migration work.
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Base images in the Dockerfile. Major versions would also switch the Java version.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

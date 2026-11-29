@@ -4,8 +4,8 @@ A local OSINT toolkit with a web interface. Enter a domain, IP, URL, email addre
 phone number or company name, or upload a file. The app detects the target type, lists the tools
 that apply, runs the ones you pick and puts the results into one report.
 
-It runs on `http://127.0.0.1:8080` and is meant for a single user on their own machine. It has no
-login, so don't expose it to a network.
+By default it runs on `http://127.0.0.1:8080`, only reachable from your own machine. It can also
+run in Docker on a server, behind a login and HTTPS (see [Docker](#docker)).
 
 For a short how-to, see [guide.txt](guide.txt).
 
@@ -13,6 +13,7 @@ For a short how-to, see [guide.txt](guide.txt).
 
 - Java 21 (JDK) and Maven
 - Python 3.12 or 3.13, available as `python`
+- Git, used to install theHarvester (it isn't on PyPI)
 - Windows for the helper scripts (`run.cmd`, `setup-python-tools.cmd`). The Java and Python code
   itself is cross-platform.
 
@@ -43,7 +44,8 @@ run.cmd
 ```
 
 `setup-python-tools.cmd` creates a Python virtual environment in `..\.tools\venv` and installs the
-tools from `python-tools.txt`. Run it once, and again whenever you want to update the tools.
+tools from `python-tools.txt` and `python-tools-git.txt`, in the tested versions listed there. Run
+it once, and again after those files change.
 
 `run.cmd` builds the app and starts it. Open `http://127.0.0.1:8080` and stop it with `Ctrl+C`.
 
@@ -57,6 +59,63 @@ Folders created next to the repo (not part of it):
 .m2\      Maven repository (set in .mvn/maven.config, delete that file to use your default one)
 .tmp\     temp files, caches and uploads
 ```
+
+## Docker
+
+The image contains everything: Java, the Python tools, ExifTool, PhoneInfoga and the GeoCLIP model.
+You only need Docker.
+
+```
+docker compose up -d
+```
+
+Open `http://127.0.0.1:8080`. Like the normal setup, it is only reachable from your own machine, so
+no login is needed. Optional settings (GitHub token, Instagram session, a password) go in a `.env`
+file; copy [.env.example](.env.example) to `.env` to start.
+
+The first build takes a while and the image is about 4 GB, most of it PyTorch and the GeoCLIP
+model. Without Photo Geolocation it is much smaller:
+
+```
+docker compose build --build-arg GEOCLIP=false
+```
+
+**On a server with HTTPS:** point a domain's DNS at the server, set `OSINTLAB_DOMAIN` and
+`OSINTLAB_AUTH_PASSWORD` in `.env` and start it with the `https` profile.
+[Caddy](https://caddyserver.com) then gets a Let's Encrypt certificate and serves the app on
+`https://<your domain>`; ports 80 and 443 must be open. Caddy refuses to start without a password,
+so the app can't end up on the internet without a login.
+
+```
+docker compose --profile https up -d
+```
+
+The app port itself stays bound to `127.0.0.1`, so the only way in from outside is through Caddy.
+Settings from `.env` are passed to the container as environment variables (see
+[.env.example](.env.example)). Uploads and temporary files live inside the container and are
+cleared on restart; nothing needs a volume.
+
+**Prebuilt image:** the GitHub Actions workflow in `.github/workflows/docker.yml` builds the image
+on every push to `main` and publishes it as `ghcr.io/<owner>/osint-lab`. To use it instead of
+building, set `OSINTLAB_IMAGE=ghcr.io/<owner>/osint-lab:latest` in `.env` and run
+`docker compose pull` before `docker compose up -d`. New packages on GHCR are private; make the
+package public in its settings on GitHub, or run `docker login ghcr.io` on the server first.
+
+The image is built for `linux/amd64`. The Dockerfile also supports `linux/arm64`
+(`docker build --platform linux/arm64 .`).
+
+## Access and login
+
+Setting `osintlab.auth.password` (environment variable `OSINTLAB_AUTH_PASSWORD`) turns on a login
+for every page. Without one the app only listens on `127.0.0.1`. If it is configured to listen on
+another address, it refuses to start without a password, unless `osintlab.auth.required=false`
+confirms that the port is still only reachable from your machine (that's what the Docker setup does,
+since Docker publishes the port on `127.0.0.1`). Use HTTPS (the `https` profile above) when the
+login goes over a network you don't control, since the browser sends the password with every
+request.
+
+POST and DELETE requests from other websites are always blocked, so a page you visit can't start
+lookups in the background.
 
 ## Tools
 
@@ -97,14 +156,15 @@ Folders created next to the repo (not part of it):
 ## Configuration
 
 Copy `secrets.properties.example` to `secrets.properties` (it is in `.gitignore`) for these
-optional settings:
+optional settings. In Docker, set them in `.env` instead.
 
 - `osintlab.github.token`: Code Platforms works without a token, but GitHub then allows only 60
   requests per hour, which is about 7 lookups. A fine-grained token with no permissions raises that
   to 5000.
 - `osintlab.instagram.sessionid`: needed by Instagram Profile and Toutatis. Instead of setting it
   here you can click "Load from browser" in the app, which reads the `sessionid` cookie from your
-  own browser (Firefox works best; current Chrome and Edge often block it). The token stays in
+  own browser (Firefox works best; current Chrome and Edge often block it; not available in
+Docker, where there is no browser to read from). The token stays in
   server memory and is never sent to the page. Use a secondary account, because Instagram may flag
   accounts used for lookups.
 
@@ -143,9 +203,31 @@ The backend is Spring Boot (Java 21), and the frontend is plain HTML, CSS and Ja
   read as an option.
 - [ToolExecutor](src/main/java/com/osintlab/tools/ToolExecutor.java) limits how many tools run at
   once and caches results. "refresh" in the UI skips the cache.
+- [AccessFilter](src/main/java/com/osintlab/web/AccessFilter.java) handles the login and blocks
+  cross-site requests.
+- Settings for the Docker image are in `application-docker.properties`, a Spring profile that the
+  image switches on with `SPRING_PROFILES_ACTIVE=docker`.
 
 To add a tool, create a `@Component` class that implements `OsintTool` and add an entry with the
 same id to `ToolRegistry`.
+
+## Tests and updates
+
+`mvn test` runs the tests. They need no network and no Python tools: input validation, the login
+and cross-site filter, the upload store, the result cache, metadata reading from a test photo, and
+a check that every tool in the catalog exists and starts.
+
+On GitHub, every push and pull request runs the tests, builds the Docker image and then starts it
+for a smoke test ([.github/smoke-test.sh](.github/smoke-test.sh)). The smoke test checks that the
+tools inside the image work: phone lookup, PhoneInfoga, ExifTool on an uploaded photo and Photo
+Geolocation. It only runs tools that work offline, so no searches go to third parties. The image is
+published only if everything passes.
+
+Versions are pinned: the Python tools in `python-tools.txt`, Java libraries in `pom.xml`, and base
+images in the `Dockerfile`. Dependabot opens a pull request every week when something has a new
+version, and the checks above run on it before you merge. Three things are updated by hand:
+theHarvester (`python-tools-git.txt`, not on PyPI), the PyTorch version (`TORCH_VERSION` in the
+Dockerfile) and PhoneInfoga (`PHONEINFOGA_VERSION` and its checksums in the Dockerfile).
 
 ## Limitations and legal
 

@@ -1,0 +1,18 @@
+# Only the build inputs go into the image, never local secrets or build output
+.git
+.github
+.idea
+.vscode
+.tmp
+.tools
+.m2
+target
+secrets.properties
+.env
+*.md
+guide.txt
+tools.txt
+run.cmd
+setup-python-tools.cmd
+docker-compose.yml
+Caddyfile

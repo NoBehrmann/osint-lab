@@ -1,0 +1,57 @@
+# Local:   docker compose up -d, then open http://127.0.0.1:8080
+#          Settings (all optional) go in .env, see .env.example.
+# Server:  set OSINTLAB_AUTH_PASSWORD and OSINTLAB_DOMAIN in .env, point that domain's DNS at the
+#          server, then: docker compose --profile https up -d
+#          Caddy gets a Let's Encrypt certificate and serves https://<your domain>.
+
+services:
+  osint-lab:
+    build: .
+    # Set OSINTLAB_IMAGE=ghcr.io/<owner>/osint-lab:latest to use the image GitHub builds instead
+    image: ${OSINTLAB_IMAGE:-osint-lab:local}
+    restart: unless-stopped
+    ports:
+      # Only reachable from this machine. Caddy reaches the app over the internal network.
+      - "127.0.0.1:${OSINTLAB_PORT:-8080}:8080"
+    environment:
+      # The port above is local only, so a password is optional (the https profile requires one)
+      OSINTLAB_AUTH_REQUIRED: "false"
+      OSINTLAB_AUTH_USERNAME: ${OSINTLAB_AUTH_USERNAME:-osint}
+      OSINTLAB_AUTH_PASSWORD: ${OSINTLAB_AUTH_PASSWORD:-}
+      OSINTLAB_GITHUB_TOKEN: ${OSINTLAB_GITHUB_TOKEN:-}
+      OSINTLAB_INSTAGRAM_SESSIONID: ${OSINTLAB_INSTAGRAM_SESSIONID:-}
+      OSINTLAB_SEC_CONTACT: ${OSINTLAB_SEC_CONTACT:-osint-lab@example.com}
+      OSINTLAB_PHONE_DEFAULTREGION: ${OSINTLAB_PHONE_DEFAULT_REGION:-DE}
+
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      osint-lab:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      OSINTLAB_DOMAIN: ${OSINTLAB_DOMAIN:-}
+      # "yes" when a password is set; the password itself never reaches this container
+      OSINTLAB_LOGIN_SET: ${OSINTLAB_AUTH_PASSWORD:+yes}
+    # Checked here rather than with :? above, which would also break the plain local "docker compose up".
+    # Without a password the app would be open to the internet, so Caddy refuses to start.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        [ -n "$$OSINTLAB_DOMAIN" ] || { echo 'Set OSINTLAB_DOMAIN in .env' >&2; exit 1; };
+        [ -n "$$OSINTLAB_LOGIN_SET" ] || { echo 'Set OSINTLAB_AUTH_PASSWORD in .env before exposing the app' >&2; exit 1; };
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

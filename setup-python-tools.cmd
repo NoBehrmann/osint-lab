@@ -1,6 +1,6 @@
 @echo off
-rem Creates/updates the Python venv in ..\.tools\venv with the tools from python-tools.txt.
-rem Run it again any time to upgrade the tools. The pip cache goes to ..\.tmp.
+rem Creates/updates the Python venv in ..\.tools\venv with the tools from python-tools.txt and
+rem python-tools-git.txt. Run it again after those files change. The pip cache goes to ..\.tmp.
 setlocal
 set "HERE=%~dp0"
 for %%I in ("%HERE%..") do set "BASE=%%~fI"
@@ -15,7 +15,7 @@ if not exist "%VENV%\Scripts\python.exe" (
     python -m venv "%VENV%" || exit /b 1
 )
 "%VENV%\Scripts\python.exe" -m pip install --upgrade pip || exit /b 1
-"%VENV%\Scripts\python.exe" -m pip install --upgrade -r "%HERE%python-tools.txt" || exit /b 1
+"%VENV%\Scripts\python.exe" -m pip install --upgrade -r "%HERE%python-tools.txt" -r "%HERE%python-tools-git.txt" || exit /b 1
 
 rem Pre-download the GeoCLIP weights into ..\.tools\hf-cache so the first Photo Geolocation lookup
 rem is fast. Skipped if geoclip is not installed.
