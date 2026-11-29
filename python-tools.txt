@@ -7,7 +7,7 @@ holehe==1.61
 toutatis==1.31
 crosslinked==0.3.0
 dnstwist==20250130
-dnspython==2.8.0
+dnspython==2.9.2
 phonenumbers==9.0.41
 # Reads the user's own instagram.com sessionid from their browser (Load from browser button)
 browser-cookie3==0.20.1
