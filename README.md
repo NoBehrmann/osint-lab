@@ -106,13 +106,20 @@ The image is built for `linux/amd64`. The Dockerfile also supports `linux/arm64`
 
 ## Access and login
 
-Setting `osintlab.auth.password` (environment variable `OSINTLAB_AUTH_PASSWORD`) turns on a login
-for every page. Without one the app only listens on `127.0.0.1`. If it is configured to listen on
-another address, it refuses to start without a password, unless `osintlab.auth.required=false`
-confirms that the port is still only reachable from your machine (that's what the Docker setup does,
-since Docker publishes the port on `127.0.0.1`). Use HTTPS (the `https` profile above) when the
-login goes over a network you don't control, since the browser sends the password with every
-request.
+There is no login by default. The app listens on `127.0.0.1`, so nobody else can reach it.
+
+To turn on a login, set a password: `osintlab.auth.password` in `secrets.properties`, or
+`OSINTLAB_AUTH_PASSWORD` in `.env` for Docker. The browser then asks for a username and password on
+the first visit. The username is `osint` unless you change `osintlab.auth.username`
+(`OSINTLAB_AUTH_USERNAME`).
+
+If `server.address` is changed to anything other than a local address, for example `0.0.0.0` to
+open the app to your network, it refuses to start without a password. `osintlab.auth.required=false`
+turns that check off. The Docker setup uses it because Docker publishes the port on `127.0.0.1`
+only.
+
+Use HTTPS (the `https` profile above) when the login goes over a network you don't control, since
+the browser sends the password with every request.
 
 POST and DELETE requests from other websites are always blocked, so a page you visit can't start
 lookups in the background.
@@ -163,9 +170,9 @@ optional settings. In Docker, set them in `.env` instead.
   to 5000.
 - `osintlab.instagram.sessionid`: needed by Instagram Profile and Toutatis. Instead of setting it
   here you can click "Load from browser" in the app, which reads the `sessionid` cookie from your
-  own browser (Firefox works best; current Chrome and Edge often block it; not available in
-Docker, where there is no browser to read from). The token stays in
-  server memory and is never sent to the page. Use a secondary account, because Instagram may flag
+  own browser (Firefox works best; current Chrome and Edge often block it). This button isn't
+  available in Docker, where there is no browser to read from. The token stays in server memory
+  and is never sent to the page. Use a secondary account, because Instagram may flag
   accounts used for lookups.
 
 In `application.properties`, `osintlab.sec.contact` is the contact address sent to SEC EDGAR, which
