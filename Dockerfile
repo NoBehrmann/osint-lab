@@ -7,7 +7,7 @@
 ARG GEOCLIP=true
 
 # ---- 1. Java: build the jar -------------------------------------------------------------------
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 # .mvn/maven.config and .mvn/jvm.config point at ../.m2 and ../.tmp next to the project
 WORKDIR /src/osint-lab
 RUN mkdir -p /src/.tmp
